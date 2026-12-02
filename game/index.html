@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MELTCHAIN — The Word Game That Melts</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:#0f1b2d; color:#eef6ff; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  body { display:flex; justify-content:center; padding:18px; }
+  #app { width:min(1060px,100%); }
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:44px; letter-spacing:2px; } h1 .melt { color:#ffb340; }
+  .tag { color:#9fd8ff; font-size:18px; }
+  .hud { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+  .stat { background:#1b304d; border:2px solid #35608f; border-radius:12px; padding:8px 14px; font-size:19px; }
+  .stat b { color:#ffd76a; font-size:24px; }
+  .bar { height:16px; background:#12253c; border-radius:99px; overflow:hidden; border:1px solid #35608f; }
+  #meltBar { height:100%; background:linear-gradient(90deg,#39c2ff,#ffb340); transition:width .2s linear; }
+  .panel { background:#162a44; border:2px solid #35608f; border-radius:16px; padding:20px 24px; margin-top:14px; }
+  .panel h2 { margin:0 0 10px; font-size:30px; color:#ffd76a; }
+  .panel p, .panel li { font-size:19px; line-height:1.45; }
+  .need { font-size:26px; } .need b { color:#7dff9a; font-size:34px; }
+  #chain, #endChain { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; min-height:52px; }
+  .word { background:#234a73; border-radius:10px; padding:10px 13px; font-size:23px; font-weight:700; letter-spacing:1px; }
+  .word.tail { background:#7a4a12; outline:3px solid #ffb340; }
+  .word .last { color:#7dff9a; text-decoration:underline; }
+  #feedback { min-height:32px; font-size:21px; color:#ffe9a8; margin:10px 0; }
+  #feedback.bad { color:#ff9a8a; }
+  form { display:flex; gap:10px; }
+  #guess { flex:1; font-size:26px; padding:12px 16px; border-radius:12px; border:3px solid #39c2ff; background:#0b1626; color:#fff; }
+  button { font-size:22px; font-weight:700; padding:12px 22px; border:0; border-radius:12px; background:#ffb340; color:#231600; cursor:pointer; }
+  .hidden { display:none !important; }
+  .strikes { color:#ff9a8a; letter-spacing:3px; font-size:22px; }
+  kbd { background:#0b1626; border:1px solid #5b84ad; border-bottom-width:3px; border-radius:6px; padding:1px 7px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>MELT<span class="melt">CHAIN</span> 💧</h1><div class="tag">Chain words before they melt away!</div></header>
+  <div class="hud">
+    <div class="stat">Score <b id="score">0</b> / 300</div>
+    <div class="stat">Time <b id="time">90</b>s</div>
+    <div class="stat">Streak <b id="streak">×1</b></div>
+    <div class="stat">Strikes <span class="strikes" id="strikes">○○○</span></div>
+  </div>
+  <div class="bar" title="Time until the tail word melts"><div id="meltBar" style="width:100%"></div></div>
+  <div style="color:#9fd8ff;margin-top:4px">⬆ the melt bar: when it empties, the tail word loses its last letter!</div>
+
+  <section id="startScreen" class="panel">
+    <h2>How to play — 20 seconds to learn</h2>
+    <ol>
+      <li><b>Chain it:</b> type a word that starts with the <b>last letter</b> of the word before it. GARDEN → <b>N</b>EST → <b>T</b>IGER → <b>R</b>IVER…</li>
+      <li><b>💧 The twist — words MELT:</b> every 12 seconds the tail word loses its last letter, so the letter you need <i>changes while you think</i>. NEST can melt to NES — then you need an <b>S</b> word!</li>
+      <li><b>Score:</b> 5 points per letter, <b>+20 bonus for words of 7+ letters</b>. Answer within 6 seconds to build a <b>streak multiplier</b> (up to ×4). Stuck? The 💡 Hint button shows example words for −5 points.</li>
+      <li><b>Win / lose:</b> reach <b>300 points in 90 seconds</b> to win. A wrong, repeated or unknown word is a strike — <b>3 strikes and the chain melts for good</b>.</li>
+    </ol>
+    <p>Controls: type with the keyboard, press <kbd>Enter</kbd> to play a word. Words must be in the built-in word list (900+ common words, works offline).</p>
+    <button id="startBtn">▶ Start chaining</button>
+  </section>
+
+  <section id="playScreen" class="panel hidden">
+    <div class="need">Your chain — next word must start with <b id="needLetter">?</b></div>
+    <div id="chain" aria-live="polite"></div>
+    <div id="feedback" role="status"></div>
+    <form id="guessForm"><input id="guess" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="type your word…" aria-label="Your word"><button type="submit">Play word ↵</button><button type="button" id="hintBtn" style="background:#35608f;color:#eef6ff">💡 Hint (−5 pts)</button></form>
+    <p id="hintLine" style="color:#7dff9a;font-size:19px;min-height:24px"></p>
+    <p style="color:#9fd8ff">Tip: the tail word is outlined in orange — its underlined last letter is the one that melts next.</p>
+  </section>
+
+  <section id="endScreen" class="panel hidden">
+    <h2 id="endTitle">Time!</h2>
+    <p id="endSummary"></p>
+    <div id="endChain"></div>
+    <p id="endStats"></p>
+    <button id="againBtn">↻ Play again</button>
+  </section>
+  <p id="status" role="status" aria-live="polite" style="color:#9fd8ff"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
